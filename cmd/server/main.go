@@ -103,6 +103,10 @@ func main() {
 		CacheDuration:   assetCacheDuration,
 		NotFoundHandler: notFoundHandler,
 		ByteRange:       true,
+		ModifyResponse: func(c fiber.Ctx) error {
+			c.Add("X-Content-Type-Options", "nosniff")
+			return nil
+		},
 	}))
 
 	// start hubservice
