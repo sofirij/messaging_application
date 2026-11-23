@@ -40,7 +40,7 @@ migrate-force:
 	$(MIGRATE) force $(version)
 
 migrate-up:
-	$(MIGRATE) up
+	$(MIGRATE) up $(n)
 
 migrate-down:
 	$(MIGRATE) down -all
