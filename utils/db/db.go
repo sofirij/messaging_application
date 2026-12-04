@@ -11,7 +11,7 @@ func GetDBConn(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	
+
 	err = dbPool.Ping(ctx)
 	if err != nil {
 		return nil, err

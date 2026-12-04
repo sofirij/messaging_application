@@ -28,6 +28,12 @@ type Config struct {
 	BcryptCost           int
 	UploadDir            string
 	AllowedOrigins       []string
+	MinioEndpoint        string
+	MinioAccessKeyID     string
+	MinioSecretAccessKey string
+	MinioUseSSL          bool
+	PingInterval         time.Duration
+	PongDelay            time.Duration
 }
 
 func Load(envFilePath string) *Config {
@@ -66,6 +72,12 @@ func Load(envFilePath string) *Config {
 		BcryptCost:           myenv.GetIntEnv("BCRYPT_COST", 12),
 		UploadDir:            myenv.GetEnv("UPLOAD_DIR", "./uploads"),
 		AllowedOrigins:       strings.Split(myenv.GetEnv("ALLOWED_ORIGINS", ""), " "),
+		MinioEndpoint:        myenv.GetEnv("MINIO_ENDPOINT", ""),
+		MinioAccessKeyID:     myenv.GetEnv("MINIO_ACCESS_KEY_ID", ""),
+		MinioSecretAccessKey: myenv.GetEnv("MINIO_SECRET_ACCESS_KEY", ""),
+		MinioUseSSL:          myenv.GetBoolEnv("MINIO_USE_SSL", false),
+		PingInterval:         myenv.GetDurationEnv("PING_INTERVAL", 15*time.Second),
+		PongDelay:            myenv.GetDurationEnv("PONG_DELAY", 15*time.Second),
 	}
 }
 
