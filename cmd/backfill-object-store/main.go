@@ -12,16 +12,15 @@ import (
 	"github.com/georgysavva/scany/v2/pgxscan"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	"app/internal/config"
 	"app/utils/db"
-	"app/utils/env"
+	"app/utils/mc"
 )
 
 type objectInfo struct {
-	Key string `db:"object_key"`
-	Purpose string `db:"purpose"`
+	Key      string `db:"object_key"`
+	Purpose  string `db:"purpose"`
 	Filename string `db:"filename"`
 }
 
@@ -30,18 +29,17 @@ func main() {
 	ctx := context.Background()
 	cfg := config.Load(".env")
 
-	endpoint := env.GetEnv("MINIO_ENDPOINT", "")
-	accessKeyID := env.GetEnv("MINIO_ACCESS_KEY_ID", "")
-	secretAccessKey := env.GetEnv("MINIO_SECRET_ACCESS_KEY", "")
+	endpoint := cfg.MinioEndpoint
+	accessKeyID := cfg.MinioAccessKeyID
+	secretAccessKey := cfg.MinioSecretAccessKey
+	useSSL := cfg.MinioUseSSL
 
 	if endpoint == "" || accessKeyID == "" || secretAccessKey == "" {
 		log.Fatal("missing minio credentials")
 	}
-	
-	useSSL := env.GetBoolEnv("MINIO_USE_SSL", false)
 
-	// connect mc client
-	mc, err := initMinioClient(endpoint, accessKeyID, secretAccessKey, useSSL)
+	// connect minioClient client
+	minioClient, err := mc.InitMinioClient(endpoint, accessKeyID, secretAccessKey, useSSL)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -51,7 +49,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	
+
 	// get objects to move from objects table
 	objects, err := getObjectKeys(ctx, db)
 	if err != nil {
@@ -60,24 +58,11 @@ func main() {
 
 	// loop to put object in aistor
 	for _, object := range objects {
-		err := putObject(ctx, mc, object, cfg.UploadDir)
+		err := putObject(ctx, minioClient, object, cfg.UploadDir)
 		if err != nil {
 			log.Println(err)
 		}
 	}
-}
-
-func initMinioClient(endpoint string, accessKeyID string, secretAccessKey string, useSSL bool) (*minio.Client, error) {
-	minioClient, err := minio.New(endpoint, &minio.Options{
-		Creds: credentials.NewStaticV4(accessKeyID, secretAccessKey, ""),
-		Secure: useSSL,
-	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	return minioClient, nil
 }
 
 func getObjectKeys(ctx context.Context, db *pgxpool.Pool) ([]objectInfo, error) {
@@ -102,7 +87,7 @@ func putObject(ctx context.Context, mc *minio.Client, object objectInfo, uploadP
 	log.Println("Uploading " + key)
 
 	file, err := os.Open(path)
-	
+
 	if err != nil {
 		return err
 	}
@@ -128,7 +113,7 @@ func putObject(ctx context.Context, mc *minio.Client, object objectInfo, uploadP
 		return err
 	}
 
-	var contentDisposition string 
+	var contentDisposition string
 	if prefixType == "application" {
 		contentDisposition = mime.FormatMediaType("attachment", map[string]string{"filename": object.Filename})
 		if contentDisposition == "" {
@@ -139,8 +124,8 @@ func putObject(ctx context.Context, mc *minio.Client, object objectInfo, uploadP
 	}
 
 	_, err = mc.PutObject(ctx, "attached", key, file, stat.Size(), minio.PutObjectOptions{
-		ContentType: mimeType,
-		CacheControl: "private, max-age=31536000, immutable",
+		ContentType:        mimeType,
+		CacheControl:       "private, max-age=31536000, immutable",
 		ContentDisposition: contentDisposition,
 	})
 

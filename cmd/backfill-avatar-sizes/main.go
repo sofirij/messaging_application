@@ -18,15 +18,15 @@ import (
 )
 
 type stat struct {
-	size int64
+	size     int64
 	fileType string
 }
 
-var allowedTypes = map[string]bool {
+var allowedTypes = map[string]bool{
 	"application": true,
-	"image": true,
-	"video": true,
-	"audio": true,
+	"image":       true,
+	"video":       true,
+	"audio":       true,
 }
 
 func main() {
@@ -46,7 +46,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer tx.Rollback(ctx)
-	
+
 	// get backfilled objects url
 	urls, err := getBackfilledObjectKeys(ctx, tx)
 	if err != nil {
@@ -69,7 +69,6 @@ func main() {
 		tx.Rollback(ctx)
 		log.Fatal(err)
 	}
-
 
 	// delete objects that are out of constraints
 	// delete objects with null type or 0 size
@@ -127,7 +126,7 @@ func getExistingFileStats(uploadDir string, url string) (*stat, error) {
 	if err != nil {
 		return nil, err
 	}
-	
+
 	buffer := make([]byte, 512)
 	n, err := file.Read(buffer)
 	if err != nil && err != io.EOF {
@@ -141,7 +140,7 @@ func getExistingFileStats(uploadDir string, url string) (*stat, error) {
 	}
 
 	return &stat{
-		size: info.Size(),
+		size:     info.Size(),
 		fileType: mimeType,
 	}, nil
 }
@@ -176,7 +175,7 @@ func backfillExistingObjects(ctx context.Context, tx pgx.Tx, existingObjectsMap 
 	return nil
 }
 
-func deleteOutOfConstraintsObjects(ctx context.Context, tx pgx.Tx, ) error {
+func deleteOutOfConstraintsObjects(ctx context.Context, tx pgx.Tx) error {
 	query := `
 		DELETE FROM objects
 		WHERE (declared_type IS NULL OR declared_size = 0)
