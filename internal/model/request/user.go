@@ -8,7 +8,7 @@ type UserAuthRequest struct {
 }
 
 type UserAvatarRequest struct {
-	AvatarURL *string `json:"avatar_url"`
+	AvatarID *int `json:"avatar_id"`
 }
 
 type UserUsernameRequest struct {

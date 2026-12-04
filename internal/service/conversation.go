@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"app/internal/model/db"
 	"app/internal/model/request"
@@ -22,20 +23,22 @@ type ConversationService interface {
 	GetByUserID(ctx context.Context, userID int) ([]response.ConversationResponse, error)
 	GetByID(ctx context.Context, userID, conversationID int) (*response.ConversationResponse, error)
 	UpdateName(ctx context.Context, userID, conversationID int, req request.ConversationRenameRequest) error
-	UpdateAvatarURL(ctx context.Context, userID, conversationID int, req request.ConversationAvatarRequest) error
+	UpdateAvatarID(ctx context.Context, userID, conversationID int, req request.ConversationAvatarRequest) error
 }
 
 type conversationService struct {
 	conversationRepo repository.ConversationRepository
 	userRepo         repository.UserRepository
 	messageRepo      repository.MessageRepository
+	objectRepo       repository.ObjectRepository
 	hub              HubService
 }
 
-func NewConversationService(conversationRepo repository.ConversationRepository, userRepo repository.UserRepository, messageRepo repository.MessageRepository, hub HubService) ConversationService {
+func NewConversationService(conversationRepo repository.ConversationRepository, userRepo repository.UserRepository, messageRepo repository.MessageRepository, objectRepo repository.ObjectRepository, hub HubService) ConversationService {
 	return &conversationService{
 		conversationRepo: conversationRepo,
 		userRepo:         userRepo,
+		objectRepo:       objectRepo,
 		hub:              hub,
 		messageRepo:      messageRepo,
 	}
@@ -114,7 +117,7 @@ func (c *conversationService) Create(ctx context.Context, userID int, req reques
 				// cannot resume a member that is not deleted so this is a conflict
 				if member.DeletedAt == nil {
 					return nil, &Error{
-						Code: ErrCodeConflict,
+						Code:    ErrCodeConflict,
 						Message: "Duplicate conversation",
 					}
 				}
@@ -148,7 +151,7 @@ func (c *conversationService) Create(ctx context.Context, userID int, req reques
 				resp := response.ConversationResponse{
 					ID:                            conversation.ID,
 					Name:                          *conversation.Name,
-					AvatarURL:                     conversation.AvatarURL,
+					AvatarID:                      conversation.AvatarID,
 					Type:                          conversation.Type,
 					CreatedAt:                     conversation.CreatedAt,
 					CreatedBy:                     conversation.CreatedBy,
@@ -196,7 +199,7 @@ func (c *conversationService) Create(ctx context.Context, userID int, req reques
 	resp := response.ConversationResponse{
 		ID:                            conversation.ID,
 		Name:                          *conversation.Name,
-		AvatarURL:                     conversation.AvatarURL,
+		AvatarID:                      conversation.AvatarID,
 		Type:                          conversation.Type,
 		CreatedAt:                     conversation.CreatedAt,
 		CreatedBy:                     conversation.CreatedBy,
@@ -225,6 +228,9 @@ func (c *conversationService) ClearMessages(ctx context.Context, userID, convers
 }
 
 func (c *conversationService) SoftDelete(ctx context.Context, userID, conversationID int) error {
+	// meant for use with direct conversations
+	// marks the current user as deleted but don't let it affect the recipients view
+	// can resume later
 	err := userInConversation(ctx, c.conversationRepo, conversationID, userID)
 
 	if err != nil {
@@ -310,7 +316,7 @@ func (c *conversationService) AddMembers(ctx context.Context, userID, conversati
 		resp[i] = response.UserResponse{
 			ID:         user.ID,
 			Username:   user.Username,
-			AvatarURL:  user.AvatarURL,
+			AvatarID:   user.AvatarID,
 			IsOnline:   c.hub.IsOnline(user.ID),
 			LastSeenAt: user.LastSeenAt,
 			CreatedAt:  user.CreatedAt,
@@ -385,7 +391,7 @@ func (c *conversationService) GetByUserID(ctx context.Context, userID int) ([]re
 		resp[i] = response.ConversationResponse{
 			ID:                            conversation.ID,
 			Name:                          *conversation.Name,
-			AvatarURL:                     conversation.AvatarURL,
+			AvatarID:                      conversation.AvatarID,
 			Type:                          conversation.Type,
 			CreatedAt:                     conversation.CreatedAt,
 			CreatedBy:                     conversation.CreatedBy,
@@ -461,7 +467,7 @@ func (c *conversationService) GetByID(ctx context.Context, userID, conversationI
 	resp := response.ConversationResponse{
 		ID:                            conversation.ID,
 		Name:                          *conversation.Name,
-		AvatarURL:                     conversation.AvatarURL,
+		AvatarID:                      conversation.AvatarID,
 		Type:                          conversation.Type,
 		CreatedAt:                     conversation.CreatedAt,
 		CreatedBy:                     conversation.CreatedBy,
@@ -474,6 +480,13 @@ func (c *conversationService) GetByID(ctx context.Context, userID, conversationI
 }
 
 func (c *conversationService) UpdateName(ctx context.Context, userID, conversationID int, req request.ConversationRenameRequest) error {
+	if len(strings.TrimSpace(req.Name)) < 3 {
+		return &Error{
+			Code: ErrCodeBadRequest,
+			Message: "Invalid name",
+		}
+	}
+
 	err := userInConversation(ctx, c.conversationRepo, conversationID, userID)
 
 	if err != nil {
@@ -498,7 +511,7 @@ func (c *conversationService) UpdateName(ctx context.Context, userID, conversati
 	return err
 }
 
-func (c *conversationService) UpdateAvatarURL(ctx context.Context, userID, conversationID int, req request.ConversationAvatarRequest) error {
+func (c *conversationService) UpdateAvatarID(ctx context.Context, userID, conversationID int, req request.ConversationAvatarRequest) error {
 	err := userInConversation(ctx, c.conversationRepo, conversationID, userID)
 
 	if err != nil {
@@ -514,11 +527,24 @@ func (c *conversationService) UpdateAvatarURL(ctx context.Context, userID, conve
 	if conversation.Type == db.DirectConversation {
 		return &Error{
 			Code:    ErrCodeBadRequest,
-			Message: "cannot update picture of direct conversation",
+			Message: "cannot update avatar of direct conversation",
 		}
 	}
 
-	_, err = c.conversationRepo.UpdateAvatarURL(ctx, conversationID, req.AvatarURL)
+	// must be a verified avatar object that was created by the user
+	if req.AvatarID != nil {
+		err := verifyAvatarObject(ctx, c.objectRepo, userID, *req.AvatarID)
+		if err != nil {
+			return err
+		}
+	}
+
+	// delete previous avatar if needed
+	if conversation.AvatarID != nil {
+		c.objectRepo.SetObjectStatus(ctx, *conversation.AvatarID, "deleted")
+	}
+
+	_, err = c.conversationRepo.UpdateAvatarID(ctx, conversationID, req.AvatarID)
 
 	return err
 }
@@ -552,7 +578,7 @@ func (c *conversationService) GetMembers(ctx context.Context, userID int, conver
 		resp[i] = response.UserResponse{
 			ID:         user.ID,
 			Username:   user.Username,
-			AvatarURL:  user.AvatarURL,
+			AvatarID:   user.AvatarID,
 			IsOnline:   c.hub.IsOnline(user.ID),
 			LastSeenAt: user.LastSeenAt,
 			CreatedAt:  user.CreatedAt,
@@ -593,7 +619,7 @@ func setRecipientNameAndAvatar(ctx context.Context, userID int, conversation *db
 
 			name := user.Username
 			conversation.Name = &name
-			conversation.AvatarURL = user.AvatarURL
+			conversation.AvatarID = user.AvatarID
 		}
 	}
 

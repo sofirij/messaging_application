@@ -13,6 +13,7 @@ require (
 )
 
 require (
+	github.com/gabriel-vasile/mimetype v1.4.16
 	github.com/gofiber/storage/memory/v2 v2.1.2
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/stretchr/testify v1.12.1

@@ -18,7 +18,7 @@ type ConversationRepository interface {
 	GetMembersByConversationIDs(ctx context.Context, conversationIDs []int) ([]db.ConversationMember, error)
 	GetMember(ctx context.Context, conversationID int, userID int) (*db.ConversationMember, error)
 	UpdateName(ctx context.Context, conversationID int, name string) (*db.Conversation, error)
-	UpdateAvatarURL(ctx context.Context, conversationID int, avatarURL *string) (*db.Conversation, error)
+	UpdateAvatarID(ctx context.Context, conversationID int, avatarID *int) (*db.Conversation, error)
 	UpdateLastMessageRead(ctx context.Context, userID, conversationID, messageID int) error
 	AddMembers(ctx context.Context, conversationID int, userIDs []int) error
 	RemoveMember(ctx context.Context, conversationID, userID int) error
@@ -234,17 +234,17 @@ func (c *conversationRepository) RemoveMember(ctx context.Context, conversationI
 	return err
 }
 
-func (c *conversationRepository) UpdateAvatarURL(ctx context.Context, conversationID int, avatarURL *string) (*db.Conversation, error) {
+func (c *conversationRepository) UpdateAvatarID(ctx context.Context, conversationID int, avatarID *int) (*db.Conversation, error) {
 	query := `
 		UPDATE conversations
-		SET avatar_url = $1
+		SET avatar_id = $1
 		WHERE id = $2
 		RETURNING *
 	`
 
 	var conversation db.Conversation
 
-	err := pgxscan.Get(ctx, c.db, &conversation, query, avatarURL, conversationID)
+	err := pgxscan.Get(ctx, c.db, &conversation, query, avatarID, conversationID)
 
 	if err != nil {
 		return nil, err

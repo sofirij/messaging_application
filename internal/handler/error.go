@@ -39,7 +39,7 @@ func HandleServiceError(c fiber.Ctx, err error) error {
 		}
 	} else {
 		errorDetail := response.ErrorDetail{
-			Code: fiber.StatusInternalServerError,
+			Code:    fiber.StatusInternalServerError,
 			Message: "something went wrong",
 		}
 		return c.Status(fiber.StatusInternalServerError).JSON(response.ErrorResponse{

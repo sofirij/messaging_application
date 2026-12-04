@@ -126,7 +126,7 @@ func (h *ConversationHandler) UpdateAvatarURL(c fiber.Ctx) error {
 	}
 
 	userID := c.Locals("user_id").(int)
-	err = h.conversationService.UpdateAvatarURL(c.Context(), userID, conversationID, req)
+	err = h.conversationService.UpdateAvatarID(c.Context(), userID, conversationID, req)
 
 	if err != nil {
 		return HandleServiceError(c, err)

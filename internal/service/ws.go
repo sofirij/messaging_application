@@ -62,15 +62,15 @@ func (c *client) WritePump(hub HubService, pingInterval time.Duration) {
 	}
 }
 
-func (c *client) ReadPump(hub HubService, pongTimeout time.Duration) {
+func (c *client) ReadPump(hub HubService, pongDelay time.Duration) {
 	defer func() {
 		hub.Unregister(c)
 		c.conn.Close()
 	}()
 
-	c.conn.SetReadDeadline(time.Now().Add(pongTimeout))
+	c.conn.SetReadDeadline(time.Now().Add(pongDelay))
 	c.conn.SetPongHandler(func(string) error {
-		c.conn.SetReadDeadline(time.Now().Add(pongTimeout))
+		c.conn.SetReadDeadline(time.Now().Add(pongDelay))
 		return nil
 	})
 

@@ -13,7 +13,7 @@ type ConversationRenameRequest struct {
 }
 
 type ConversationAvatarRequest struct {
-	AvatarURL *string `json:"avatar_url"`
+	AvatarID *int `json:"avatar_id"`
 }
 
 type ConversationAddMemberRequest struct {

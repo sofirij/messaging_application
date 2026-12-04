@@ -8,7 +8,7 @@ type Conversation struct {
 	ID        int       `db:"id"`
 	Type      string    `db:"type"`
 	Name      *string   `db:"name"`
-	AvatarURL *string   `db:"avatar_url"`
+	AvatarID  *int   `db:"avatar_id"`
 	CreatedBy int       `db:"created_by"`
 	CreatedAt time.Time `db:"created_at"`
 }

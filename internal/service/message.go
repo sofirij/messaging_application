@@ -33,12 +33,14 @@ type MessageService interface {
 type messageService struct {
 	messageRepo      repository.MessageRepository
 	conversationRepo repository.ConversationRepository
+	objectRepo       repository.ObjectRepository
 }
 
-func NewMessageService(messageRepo repository.MessageRepository, conversationRepo repository.ConversationRepository) MessageService {
+func NewMessageService(messageRepo repository.MessageRepository, conversationRepo repository.ConversationRepository, objectRepo repository.ObjectRepository) MessageService {
 	return &messageService{
 		messageRepo:      messageRepo,
 		conversationRepo: conversationRepo,
+		objectRepo:       objectRepo,
 	}
 }
 
@@ -59,6 +61,14 @@ func (m *messageService) Create(ctx context.Context, senderID, conversationID in
 		}
 	}
 
+	// verify user owns objects and its verified
+	for _, attachment := range req.Attachments {
+		err := verifyAttachmentObject(ctx, m.objectRepo, senderID, attachment)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	err := userInConversation(ctx, m.conversationRepo, conversationID, senderID)
 
 	if err != nil {
@@ -75,7 +85,7 @@ func (m *messageService) Create(ctx context.Context, senderID, conversationID in
 
 		if message.ConversationID != conversationID {
 			return nil, &Error{
-				Code: ErrCodeBadRequest,
+				Code:    ErrCodeBadRequest,
 				Message: "replied message not in conversation",
 			}
 		}
@@ -238,16 +248,10 @@ func (m *messageService) GetByConversationID(ctx context.Context, userID, conver
 	messageResp := make([]response.MessageResponse, len(messages))
 
 	for i, message := range messages {
-		messageAttachments := make([]response.MessageAttachment, len(attachmentMap[message.ID]))
+		messageAttachments := make([]int, len(attachmentMap[message.ID]))
 
 		for j, messageAttachment := range attachmentMap[message.ID] {
-			messageAttachments[j] = response.MessageAttachment{
-				ID:       messageAttachment.ID,
-				Type:     messageAttachment.Type,
-				URL:      messageAttachment.URL,
-				Filename: messageAttachment.Filename,
-				Size:     messageAttachment.Size,
-			}
+			messageAttachments[j] = messageAttachment.ObjectID
 		}
 
 		var replyMetadata *response.ReplyMetadata
@@ -367,16 +371,10 @@ func getMessageByID(ctx context.Context, messageRepo repository.MessageRepositor
 		return nil, err
 	}
 
-	attachmentsResp := make([]response.MessageAttachment, len(attachments))
+	attachmentsResp := make([]int, len(attachments))
 
 	for i, attachment := range attachments {
-		attachmentsResp[i] = response.MessageAttachment{
-			ID:       attachment.ID,
-			Type:     attachment.Type,
-			URL:      attachment.URL,
-			Filename: attachment.Filename,
-			Size:     attachment.Size,
-		}
+		attachmentsResp[i] = attachment.ObjectID
 	}
 
 	var replyMetadata *response.ReplyMetadata

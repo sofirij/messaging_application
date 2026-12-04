@@ -15,15 +15,15 @@ type WSHandler struct {
 	hub           service.HubService
 	ticketService service.TicketService
 	pingInterval  time.Duration
-	pongTimeout   time.Duration
+	pongDelay   time.Duration
 }
 
-func NewWSHandler(hub service.HubService, ticketService service.TicketService, pingInterval, pongTimeout time.Duration) *WSHandler {
+func NewWSHandler(hub service.HubService, ticketService service.TicketService, pingInterval, pongDelay time.Duration) *WSHandler {
 	return &WSHandler{
 		hub:           hub,
 		ticketService: ticketService,
 		pingInterval:  pingInterval,
-		pongTimeout:   pongTimeout,
+		pongDelay:   pongDelay,
 	}
 }
 
@@ -34,7 +34,7 @@ func (w *WSHandler) Connect(c *websocket.Conn) {
 	client := service.NewClient(userID, c, ctx)
 	w.hub.Register(client)
 	go client.WritePump(w.hub, w.pingInterval)
-	client.ReadPump(w.hub, w.pongTimeout)
+	client.ReadPump(w.hub, w.pongDelay)
 }
 
 func (t *WSHandler) CreateTicket(c fiber.Ctx) error {

@@ -5,14 +5,13 @@ import (
 	"slices"
 
 	"app/internal/model/db"
-	"app/internal/model/request"
 
 	"github.com/georgysavva/scany/v2/pgxscan"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type MessageRepository interface {
-	CreateWithAttachments(ctx context.Context, conversationID, senderID int, replyToID *int, body *string, attachments []request.MessageAttachment) (*db.Message, []db.MessageAttachment, error)
+	CreateWithAttachments(ctx context.Context, conversationID, senderID int, replyToID *int, body *string, objectIDs []int) (*db.Message, []db.MessageAttachment, error)
 	GetByID(ctx context.Context, messageID int) (*db.Message, error)
 	GetAtIDByConversationID(ctx context.Context, conversationID int, at int, after *int, limit int) ([]db.Message, *int, *int, error)
 	GetBeforeIDByConversationID(ctx context.Context, conversationID int, before, after *int, limit int) ([]db.Message, *int, *int, error)
@@ -21,13 +20,31 @@ type MessageRepository interface {
 	SoftDelete(ctx context.Context, messageID int) (*db.Message, error)
 	GetByIDs(ctx context.Context, messageIDs []int) ([]db.Message, error)
 	GetLastInConversation(ctx context.Context, conversationID int) (*db.Message, error)
+	GetAttachmentByObjectID(ctx context.Context, objectID int) (*db.MessageAttachment, error)
 }
 
 type messageRepository struct {
 	db *pgxpool.Pool
 }
 
-func (m *messageRepository) CreateWithAttachments(ctx context.Context, conversationID int, senderID int, replyToID *int, body *string, attachments []request.MessageAttachment) (*db.Message, []db.MessageAttachment, error) {
+func (m *messageRepository) GetAttachmentByObjectID(ctx context.Context, objectID int) (*db.MessageAttachment, error) {
+	query := `
+		SELECT * FROM message_attachments
+		WHERE object_id = $1
+	`
+
+	var attachment db.MessageAttachment
+
+	err := pgxscan.Get(ctx, m.db, &attachment, query)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &attachment, nil
+}
+
+func (m *messageRepository) CreateWithAttachments(ctx context.Context, conversationID int, senderID int, replyToID *int, body *string, objectIDs []int) (*db.Message, []db.MessageAttachment, error) {
 	tx, err := m.db.Begin(ctx)
 
 	if err != nil {
@@ -52,17 +69,17 @@ func (m *messageRepository) CreateWithAttachments(ctx context.Context, conversat
 
 	query = `
 		INSERT INTO message_attachments
-		(message_id, type, url, filename, size)
-		VALUES ($1, $2, $3, $4, $5)
+		(message_id, object_id)
+		VALUES ($1, $2)
 		RETURNING *
 	`
 
-	messageAttachments := make([]db.MessageAttachment, len(attachments))
+	messageAttachments := make([]db.MessageAttachment, len(objectIDs))
 
-	for i, a := range attachments {
+	for i, objectID := range objectIDs {
 		var attachment db.MessageAttachment
 
-		err := pgxscan.Get(ctx, tx, &attachment, query, message.ID, a.Type, a.URL, a.Filename, a.Size)
+		err := pgxscan.Get(ctx, tx, &attachment, query, message.ID, objectID)
 
 		if err != nil {
 			return nil, nil, err

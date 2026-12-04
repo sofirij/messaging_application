@@ -16,10 +16,7 @@ type Message struct {
 }
 
 type MessageAttachment struct {
-	ID        int    `db:"id"`
-	MessageID int    `db:"message_id"`
-	Type      string `db:"type"`
-	URL       string `db:"url"`
-	Filename  string `db:"filename"`
-	Size      int64  `db:"size"`
+	ID        int `db:"id"`
+	MessageID int `db:"message_id"`
+	ObjectID  int `db:"object_id"`
 }

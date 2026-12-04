@@ -7,7 +7,7 @@ import (
 type ConversationResponse struct {
 	ID                            int              `json:"id"`
 	Name                          string           `json:"name"`
-	AvatarURL                     *string          `json:"avatar_url"`
+	AvatarID                      *int          `json:"avatar_id"`
 	Type                          string           `json:"type"`
 	CreatedAt                     time.Time        `json:"created_at"`
 	CreatedBy                     int              `json:"created_by"`

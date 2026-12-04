@@ -15,7 +15,7 @@ type UserRepository interface {
 	GetByID(ctx context.Context, userID int) (*db.User, error)
 	GetByIDs(ctx context.Context, userIDs []int) ([]db.User, error)
 	GetByUsername(ctx context.Context, username string) (*db.User, error)
-	UpdateAvatarURL(ctx context.Context, userID int, avatarURL *string) (*db.User, error)
+	UpdateAvatarID(ctx context.Context, userID int, avatarID *int) (*db.User, error)
 	UpdateUsername(ctx context.Context, userID int, username string) (*db.User, error)
 	UpdatePassword(ctx context.Context, userID int, passwordHash string) (*db.User, error)
 	UpdateLastSeenAt(ctx context.Context, userID int) (*db.User, error)
@@ -68,6 +68,7 @@ func (u *userRepository) CreateRefreshToken(ctx context.Context, userID int, tok
 	return &refreshToken, nil
 }
 
+// only for undeleted users
 func (u *userRepository) SoftDelete(ctx context.Context, userID int) error {
 	query := `
 		UPDATE users 
@@ -175,10 +176,11 @@ func (u *userRepository) SearchByUsername(ctx context.Context, q string, limit i
 	return users, err
 }
 
-func (u *userRepository) UpdateAvatarURL(ctx context.Context, userID int, avatarURL *string) (*db.User, error) {
+// only for undeleted users
+func (u *userRepository) UpdateAvatarID(ctx context.Context, userID int, avatarID *int) (*db.User, error) {
 	query := `
 		UPDATE users
-		SET avatar_url = $1
+		SET avatar_id = $1
 		WHERE id = $2
 		AND deleted_at IS NULL
 		RETURNING *
@@ -186,7 +188,7 @@ func (u *userRepository) UpdateAvatarURL(ctx context.Context, userID int, avatar
 
 	var user db.User
 
-	err := pgxscan.Get(ctx, u.db, &user, query, avatarURL, userID)
+	err := pgxscan.Get(ctx, u.db, &user, query, avatarID, userID)
 
 	if err != nil {
 		return nil, err
@@ -195,6 +197,7 @@ func (u *userRepository) UpdateAvatarURL(ctx context.Context, userID int, avatar
 	return &user, nil
 }
 
+// only for undeleted users
 func (u *userRepository) UpdateLastSeenAt(ctx context.Context, userID int) (*db.User, error) {
 	query := `
 		UPDATE users
@@ -215,6 +218,7 @@ func (u *userRepository) UpdateLastSeenAt(ctx context.Context, userID int) (*db.
 	return &user, nil
 }
 
+// only for undeleted users
 func (u *userRepository) UpdatePassword(ctx context.Context, userID int, passwordHash string) (*db.User, error) {
 	query := `
 		UPDATE users
@@ -235,6 +239,7 @@ func (u *userRepository) UpdatePassword(ctx context.Context, userID int, passwor
 	return &user, nil
 }
 
+// only for undeleted users
 func (u *userRepository) UpdateUsername(ctx context.Context, userID int, username string) (*db.User, error) {
 	query := `
 		UPDATE users

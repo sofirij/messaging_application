@@ -14,19 +14,15 @@ import (
 	"app/internal/repository"
 	"app/internal/router"
 	"app/internal/service"
+	"app/utils/db"
+	"app/utils/mc"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/gofiber/storage/memory/v2"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
-	assetMaxAge        = 365 * 24 * time.Hour
-	assetCacheDuration = 1 * time.Minute
 	envFilePath        = ".env"
-	pingInterval       = 15 * time.Second
-	pongTimeout        = pingInterval + 15*time.Second
 )
 
 func main() {
@@ -44,16 +40,14 @@ func main() {
 
 	// initialize db connection
 	// todo configure db connection
-	dbPool, err := pgxpool.New(context.Background(), cfg.DbURL)
+	dbPool, err := db.GetDBConn(context.Background(), cfg.DbURL)
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer dbPool.Close()
 
-	err = dbPool.Ping(context.Background())
+	minioClient, err := mc.InitMinioClient(cfg.MinioEndpoint, cfg.MinioAccessKeyID, cfg.MinioSecretAccessKey, cfg.MinioUseSSL)
 	if err != nil {
 		log.Fatal(err)
-
 	}
 
 	// initialize storage interface
@@ -65,14 +59,15 @@ func main() {
 	userRepo := repository.NewUserRepository(dbPool)
 	messageRepo := repository.NewMessageRepository(dbPool)
 	conversationRepo := repository.NewConversationRepository(dbPool)
+	objectRepo := repository.NewObjectRepository(dbPool)
 
 	// setup services
-	messageService := service.NewMessageService(messageRepo, conversationRepo)
+	messageService := service.NewMessageService(messageRepo, conversationRepo, objectRepo)
 	hubService := service.NewHubService(conversationRepo, userRepo, messageService)
-	userService := service.NewUserService(userRepo, hubService, cfg)
-	conversationService := service.NewConversationService(conversationRepo, userRepo, messageRepo, hubService)
-	uploadService := service.NewUploadService(cfg)
+	userService := service.NewUserService(userRepo, objectRepo, hubService, cfg)
+	conversationService := service.NewConversationService(conversationRepo, userRepo, messageRepo, objectRepo, hubService)
 	ticketService := service.NewTicketService(storage)
+	objectService := service.NewObjectService(objectRepo, messageRepo, conversationRepo, minioClient)
 
 	// setup middleware
 	app.Use(middleware.CORS(cfg.AllowedOrigins))
@@ -83,8 +78,8 @@ func main() {
 	userHandler := handler.NewUserHandler(userService, cfg.AccessTokenDuration, cfg.RefreshTokenDuration)
 	conversationHandler := handler.NewConversationHandler(conversationService, hubService)
 	messageHandler := handler.NewMessageHandler(messageService, hubService)
-	uploadHandler := handler.NewUploadHandler(uploadService)
-	wsHandler := handler.NewWSHandler(hubService, ticketService, pingInterval, pongTimeout)
+	wsHandler := handler.NewWSHandler(hubService, ticketService, cfg.PingInterval, cfg.PongDelay)
+	objectHandler := handler.NewObjectHandler(objectService)
 
 	// setup routers
 	v1 := app.Group("/api/v1")
@@ -92,22 +87,8 @@ func main() {
 	router.RegisterConversationRoutes(v1, conversationHandler, messageHandler, cfg)
 	router.RegisterMessageRoutes(v1, messageHandler, cfg)
 	router.RegisterWSRoutes(v1, wsHandler, ticketService, cfg)
-	router.RegisterUploadRoutes(v1, uploadHandler, cfg)
 	router.RegisterAuthRoutes(v1, userHandler, cfg)
-
-	// serve static files
-	app.Get("/uploads/*", middleware.JWT(cfg), static.New(cfg.UploadDir, static.Config{
-		Browse:          false,
-		Compress:        true,
-		MaxAge:          int(assetMaxAge.Seconds()),
-		CacheDuration:   assetCacheDuration,
-		NotFoundHandler: notFoundHandler,
-		ByteRange:       true,
-		ModifyResponse: func(c fiber.Ctx) error {
-			c.Add("X-Content-Type-Options", "nosniff")
-			return nil
-		},
-	}))
+	router.RegisterObjectRoutes(v1, objectHandler, cfg)
 
 	// start hubservice
 	go hubService.Run()
@@ -132,7 +113,7 @@ func main() {
 
 	hubService.Stop()
 
-	if err := app.ShutdownWithTimeout(pongTimeout + 1*time.Second); err != nil {
+	if err := app.ShutdownWithTimeout(cfg.PongDelay + 1*time.Second); err != nil {
 		log.Fatalf("server shutdown failed, %v\n", err)
 	}
 

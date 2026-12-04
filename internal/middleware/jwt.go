@@ -59,7 +59,7 @@ func JWT(cfg *config.Config) fiber.Handler {
 		if err != nil {
 			return handler.HandleServiceError(c, &service.Error{
 				Message: "invalid auth token",
-				Code: service.ErrCodeUnauthorized,
+				Code:    service.ErrCodeUnauthorized,
 			})
 		}
 

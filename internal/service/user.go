@@ -36,7 +36,7 @@ type UserService interface {
 	Logout(ctx context.Context, token string) error
 	RefreshToken(ctx context.Context, token string) (string, string, error)
 	SoftDelete(ctx context.Context, userID int) error
-	UpdateAvatarURL(ctx context.Context, userID int, req request.UserAvatarRequest) error
+	UpdateAvatarID(ctx context.Context, userID int, req request.UserAvatarRequest) error
 	UpdateUsername(ctx context.Context, userID int, req request.UserUsernameRequest) error
 	UpdateLastSeenAt(ctx context.Context, userID int) (*response.UserResponse, error)
 	GetByID(ctx context.Context, userID int) (*response.UserResponse, error)
@@ -45,6 +45,7 @@ type UserService interface {
 
 type userService struct {
 	userRepo             repository.UserRepository
+	objectRepo           repository.ObjectRepository
 	accessTokenDuration  time.Duration
 	refreshTokenDuration time.Duration
 	bcryptCost           int
@@ -52,9 +53,10 @@ type userService struct {
 	key                  ed25519.PrivateKey
 }
 
-func NewUserService(userRepo repository.UserRepository, hub HubService, cfg *config.Config) UserService {
+func NewUserService(userRepo repository.UserRepository, objectRepo repository.ObjectRepository, hub HubService, cfg *config.Config) UserService {
 	return &userService{
 		userRepo:             userRepo,
+		objectRepo:           objectRepo,
 		key:                  cfg.JWTPrivateKey,
 		accessTokenDuration:  cfg.AccessTokenDuration,
 		refreshTokenDuration: cfg.RefreshTokenDuration,
@@ -63,6 +65,11 @@ func NewUserService(userRepo repository.UserRepository, hub HubService, cfg *con
 	}
 }
 
+/*
+validate username and password
+validate non duplicate username
+create user
+*/
 func (u *userService) Register(ctx context.Context, req request.UserAuthRequest) error {
 
 	err := validateUsername(req.Username)
@@ -104,14 +111,12 @@ func (u *userService) Register(ctx context.Context, req request.UserAuthRequest)
 	return nil
 }
 
-/*
-updates the last seen at, generates the access and refresh token, stores the refresh token
-*/
 func (u *userService) Login(ctx context.Context, req request.UserAuthRequest) (*response.UserResponse, string, string, error) {
 	user, err := u.userRepo.GetByUsername(ctx, req.Username)
 
 	// user doesn't exist
-	if errors.Is(err, pgx.ErrNoRows) {
+	// cannot login to deleted user
+	if errors.Is(err, pgx.ErrNoRows) || user.DeletedAt != nil {
 		return nil, "", "", &Error{
 			Code:    ErrCodeBadRequest,
 			Message: "invalid username or password",
@@ -128,7 +133,7 @@ func (u *userService) Login(ctx context.Context, req request.UserAuthRequest) (*
 	if err != nil {
 		return nil, "", "", &Error{
 			Code:    ErrCodeBadRequest,
-			Message: "incorrect username or password",
+			Message: "invalid username or password",
 		}
 	}
 
@@ -155,7 +160,7 @@ func (u *userService) Login(ctx context.Context, req request.UserAuthRequest) (*
 	resp := response.UserResponse{
 		ID:         user.ID,
 		Username:   user.Username,
-		AvatarURL:  user.AvatarURL,
+		AvatarID:   user.AvatarID,
 		IsOnline:   u.hub.IsOnline(user.ID),
 		LastSeenAt: user.LastSeenAt,
 		CreatedAt:  user.CreatedAt,
@@ -235,8 +240,25 @@ func (u *userService) SoftDelete(ctx context.Context, userID int) error {
 	return u.userRepo.SoftDelete(ctx, userID)
 }
 
-func (u *userService) UpdateAvatarURL(ctx context.Context, userID int, req request.UserAvatarRequest) error {
-	_, err := u.userRepo.UpdateAvatarURL(ctx, userID, req.AvatarURL)
+func (u *userService) UpdateAvatarID(ctx context.Context, userID int, req request.UserAvatarRequest) error {
+	// must be a verified avatar object that was created by the user
+	if req.AvatarID != nil {
+		err := verifyAvatarObject(ctx, u.objectRepo, userID, *req.AvatarID)
+		if err != nil {
+			return err
+		}
+	}
+
+	// delete previous avatar if needed
+	user, err := u.userRepo.GetByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if user.AvatarID != nil {
+		u.objectRepo.SetObjectStatus(ctx, *user.AvatarID, "deleted")
+	}
+
+	_, err = u.userRepo.UpdateAvatarID(ctx, userID, req.AvatarID)
 
 	if err != nil {
 		return err
@@ -285,7 +307,7 @@ func (u *userService) GetByID(ctx context.Context, userID int) (*response.UserRe
 	resp := response.UserResponse{
 		ID:         user.ID,
 		Username:   user.Username,
-		AvatarURL:  user.AvatarURL,
+		AvatarID:   user.AvatarID,
 		IsOnline:   u.hub.IsOnline(user.ID),
 		LastSeenAt: user.LastSeenAt,
 		CreatedAt:  user.CreatedAt,
@@ -307,7 +329,7 @@ func (u *userService) SearchByUsername(ctx context.Context, userID int, query st
 		resp[i] = response.UserResponse{
 			ID:         user.ID,
 			Username:   user.Username,
-			AvatarURL:  user.AvatarURL,
+			AvatarID:   user.AvatarID,
 			IsOnline:   u.hub.IsOnline(user.ID),
 			LastSeenAt: user.LastSeenAt,
 			CreatedAt:  user.CreatedAt,
@@ -327,7 +349,7 @@ func (u *userService) UpdateLastSeenAt(ctx context.Context, userID int) (*respon
 	resp := response.UserResponse{
 		ID:         user.ID,
 		Username:   user.Username,
-		AvatarURL:  user.AvatarURL,
+		AvatarID:   user.AvatarID,
 		IsOnline:   u.hub.IsOnline(user.ID),
 		LastSeenAt: user.LastSeenAt,
 		CreatedAt:  user.CreatedAt,
