@@ -7,10 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/google/uuid"
@@ -70,8 +73,17 @@ func NewObjectService(objectRepo repository.ObjectRepository, messageRepo reposi
 }
 
 func (o *objectService) Verify(ctx context.Context, userID, objectID int) error {
+	const maxDetectRange = 1024*1024 // 1MB
+
 	// user must own the object
 	object, err := o.objectRepo.GetByID(ctx, objectID)
+	if err != nil && errors.Is(err, pgx.ErrNoRows) {
+		return &Error{
+			Message: "object not found",
+			Code: ErrCodeNotFound,
+		}
+	}
+
 	if err != nil {
 		return err
 	}
@@ -83,14 +95,47 @@ func (o *objectService) Verify(ctx context.Context, userID, objectID int) error 
 		}
 	}
 
+	// can only verify a pending object
+	if object.Status != pending {
+		return &Error{
+			Message: "can only verify a pending object",
+			Code: ErrCodeBadRequest,
+		}
+	}
+
+	// detect content type using only a few bytes
+	opts := minio.GetObjectOptions{}
+	opts.SetRange(0, maxDetectRange-1)
+
+	objRange, err := o.mc.GetObject(ctx, pending, object.Purpose+"/"+object.Key, opts)
+	
+	if err != nil {
+		return err
+	}
+	defer objRange.Close()
+
+	buffer, err := io.ReadAll(io.LimitReader(objRange, maxDetectRange))
+	if err != nil {
+		resp := minio.ToErrorResponse(err)
+		if resp.Code == minio.NoSuchKey {
+			return &Error{
+				Message: "object not uploaded",
+				Code: ErrCodeBadRequest,
+			}
+		}
+		return err
+	}
+
+	mime := mimetype.Detect(buffer)
+
 	// verify the content type and size match the object
-	// if unverified set object as rejected
+	// if unverified set object as rejected	
 	stat, err := o.mc.StatObject(ctx, pending, object.Purpose+"/"+object.Key, minio.StatObjectOptions{})
 	if err != nil {
 		return err
 	}
 
-	if stat.ContentType != object.DeclaredType || stat.Size != object.DeclaredSize {
+	if mime.String() != object.DeclaredType || stat.Size != object.DeclaredSize {
 		_, err := o.objectRepo.SetObjectStatus(ctx, object.ID, rejected)
 		if err != nil {
 			return err
@@ -100,6 +145,11 @@ func (o *objectService) Verify(ctx context.Context, userID, objectID int) error 
 			Message: "uploaded object doesn't match expected object",
 			Code:    ErrCodeBadRequest,
 		}
+	}
+
+	_, err = o.objectRepo.SetObjectStatus(ctx, object.ID, verified)
+	if err != nil {
+		return err
 	}
 
 	return nil
@@ -113,6 +163,11 @@ func (o *objectService) Upload(ctx context.Context, userID int, req request.Uplo
 			Message: "invalid purpose",
 			Code:    ErrCodeBadRequest,
 		}
+	}
+
+	// verify filename
+	if err := verifyFilename(req.Filename); err != nil {
+		return nil, err
 	}
 
 	// verify file type
@@ -129,6 +184,13 @@ func (o *objectService) Upload(ctx context.Context, userID int, req request.Uplo
 		return nil, &Error{
 			Message: "upload limit is 100MB",
 			Code:    ErrCodeBadRequest,
+		}
+	}
+
+	if req.DeclaredSize <= 0 {
+		return nil, &Error{
+			Message: "declared size should be positive",
+			Code: ErrCodeBadRequest,
 		}
 	}
 
@@ -156,7 +218,7 @@ func (o *objectService) Upload(ctx context.Context, userID int, req request.Uplo
 	policy.SetContentType(req.DeclaredType)
 	policy.SetContentLengthRange(req.DeclaredSize, req.DeclaredSize)
 
-	resource, _, err := o.mc.PresignedPostPolicy(ctx, policy)
+	resource, formData, err := o.mc.PresignedPostPolicy(ctx, policy)
 	if err != nil {
 		return nil, err
 	}
@@ -166,6 +228,7 @@ func (o *objectService) Upload(ctx context.Context, userID int, req request.Uplo
 	return &response.ObjectUploadResponse{
 		ObjectID:     object.ID,
 		PresignedURL: presignedURL,
+		FormData: formData,
 	}, nil
 }
 
@@ -300,6 +363,59 @@ func verifyAttachmentObject(ctx context.Context, objectRepo repository.ObjectRep
 		return &Error{
 			Message: "object isn't verified",
 			Code:    ErrCodeBadRequest,
+		}
+	}
+
+	return nil
+}
+
+func verifyFilename(name string) error {
+	toReject := `/\:*?<>|"`
+
+	name = strings.TrimSpace(name)
+
+	
+	if name == "" {
+		return &Error{
+			Message: "empty filename",
+			Code: ErrCodeBadRequest,
+		}
+	}
+
+	if name == "." || name == ".." {
+		return &Error{
+			Message: "invalid filename",
+			Code: ErrCodeBadRequest,
+		}
+	}
+
+	if strings.ContainsAny(name, toReject) {
+		return &Error{
+			Message: fmt.Sprintf(`filename cannot contain "%s"`, toReject),
+			Code: ErrCodeBadRequest,
+		}
+	}
+	
+	if !utf8.ValidString(name) {
+		return &Error{
+			Message: "filename should be valid utf8 string",
+			Code: ErrCodeBadRequest,
+		}
+	} 
+
+	if len(name) > 255 {
+		return &Error{
+			Message: "filename length limit is 255",
+			Code: ErrCodeBadRequest,
+		}
+	}
+
+	for _, r := range name {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
+			return &Error{
+				Message: "no control characters allowed in filename",
+				Code: ErrCodeBadRequest,
+			}
 		}
 	}
 
