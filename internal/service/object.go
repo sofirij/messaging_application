@@ -135,7 +135,7 @@ func (o *objectService) Verify(ctx context.Context, userID, objectID int) error 
 		return err
 	}
 
-	if mime.String() != object.DeclaredType || stat.Size != object.DeclaredSize {
+	if !mime.Is(object.DeclaredType) || stat.Size != object.DeclaredSize {
 		_, err := o.objectRepo.SetObjectStatus(ctx, object.ID, rejected)
 		if err != nil {
 			return err
