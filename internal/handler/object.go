@@ -39,7 +39,7 @@ func (o *ObjectHandler) Get(c fiber.Ctx) error {
 		return HandleServiceError(c, err)
 	}
 
-	return c.Status(fiber.StatusFound).Redirect().To(*presignedURL)
+	return c.Redirect().Status(fiber.StatusFound).To(*presignedURL)
 }
 
 func (o *ObjectHandler) Upload(c fiber.Ctx) error {

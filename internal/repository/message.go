@@ -35,7 +35,7 @@ func (m *messageRepository) GetAttachmentByObjectID(ctx context.Context, objectI
 
 	var attachment db.MessageAttachment
 
-	err := pgxscan.Get(ctx, m.db, &attachment, query)
+	err := pgxscan.Get(ctx, m.db, &attachment, query, objectID)
 
 	if err != nil {
 		return nil, err
@@ -113,6 +113,21 @@ func (m *messageRepository) SoftDelete(ctx context.Context, messageID int) (*db.
 	var message db.Message
 
 	err = pgxscan.Get(ctx, tx, &message, query, messageID)
+
+	if err != nil {
+		return nil, err
+	}
+
+	query = `
+		UPDATE objects
+		SET status = 'deleted'
+		WHERE id = ANY(
+			SELECT object_id FROM message_attachments
+			WHERE message_id = $1
+		)
+	`
+
+	_, err = tx.Exec(ctx, query, messageID)
 
 	if err != nil {
 		return nil, err

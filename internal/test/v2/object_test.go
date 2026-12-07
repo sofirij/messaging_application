@@ -467,7 +467,7 @@ func TestGetObject(t *testing.T) {
 		}, http.StatusForbidden},
 		{"another user's attachment that hasn't been sent", func(t *testing.T, f objectFixture) (int, int) {
 			return createObject(t, f.alice, "attachment", "verified", "image/png"), f.bob
-		}, http.StatusForbidden},
+		}, http.StatusNotFound},
 		{"attachment of a deleted message", func(t *testing.T, f objectFixture) (int, int) {
 			softDeleteMessage(t, f.message)
 			return f.sentAttachment, f.bob
