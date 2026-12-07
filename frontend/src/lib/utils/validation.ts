@@ -16,3 +16,13 @@ export function validatePassword(password: string) {
     if (password.length < minPasswordLength) throw new Error("password too short")
     if (password.length > maxPasswordLength) throw new Error("password too long")
 }
+
+export function validateRedirectURL(pathname: string): string {
+    const safePath = /^\/(?![\/\\])/
+
+    if (!safePath.test(pathname)) {
+        return "/home"
+    }
+
+    return pathname
+}

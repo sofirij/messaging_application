@@ -1,7 +1,7 @@
 "use client"
 import { useRouter, useSearchParams } from "next/navigation"
 import { disableAccount, updateUserAvatar, updateUsername } from "@/lib/api/client/user"
-import { validatePassword, validateUsername } from "@/lib/utils/validation"
+import { validatePassword, validateUsername, validateRedirectURL } from "@/lib/utils/validation"
 import { useMutation } from "@tanstack/react-query"
 import { upload } from "@/lib/api/client/upload"
 import { UserAuthRequest, UserUsernameRequest } from "@/types/http/user"
@@ -12,7 +12,7 @@ export function useLogin() {
     const router = useRouter()
     const searchParams = useSearchParams()
     const handleAuthenticated = useAuthenticated()
-    const nav = searchParams.get("nav") ?? "/home"
+    const nav = validateRedirectURL(searchParams.get("nav") || "")
     
     const mutation = useMutation({
         mutationFn: async (req: UserAuthRequest) => {

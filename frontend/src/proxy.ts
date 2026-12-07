@@ -4,6 +4,7 @@ import { jwtPublicKey } from "@/config/auth"
 import { jwtVerify } from "jose"
 import { refreshToken } from "@/lib/api/server/auth"
 import { parseSetCookie } from "set-cookie-parser"
+import { validateRedirectURL } from "@/lib/utils/validation"
 
 export const proxy: NextProxy = async (request) => {
     console.log("proxy running on " + request.url)
@@ -43,7 +44,12 @@ export const proxy: NextProxy = async (request) => {
             return response
         } catch {
             console.log("jwt refresh failed in proxy")
-            if (request.nextUrl.pathname !== "/login") return NextResponse.redirect(new URL(`/login?nav=${request.nextUrl.pathname}`, request.url))
+            
+            if (request.nextUrl.pathname !== "/login") { 
+                const loginURL = new URL("/login", request.url)
+                loginURL.searchParams.set("nav", validateRedirectURL(request.nextUrl.pathname + request.nextUrl.search))
+                return NextResponse.redirect(new URL(loginURL)) 
+            }
         }
     }
 
