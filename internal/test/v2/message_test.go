@@ -560,8 +560,8 @@ func TestDeleteMessage(t *testing.T) {
 			t.Errorf("row = %+v, want deleted with no body", row)
 		}
 		expectInts(t, "attachments", attachmentObjectIDs(t, msg), nil)
-		if s := objectStatus(t, photo); s != "deleted" {
-			t.Errorf("attachment object status = %q, want deleted", s)
+		if s := objectStatus(t, photo); s != "unattached" {
+			t.Errorf("attachment object status = %q, want unattached", s)
 		}
 		if getMessageRow(t, other).DeletedAt != nil {
 			t.Error("another message was deleted")

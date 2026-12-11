@@ -120,7 +120,7 @@ func (m *messageRepository) SoftDelete(ctx context.Context, messageID int) (*db.
 
 	query = `
 		UPDATE objects
-		SET status = 'deleted'
+		SET status = 'unattached'
 		WHERE id = ANY(
 			SELECT object_id FROM message_attachments
 			WHERE message_id = $1

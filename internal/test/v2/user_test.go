@@ -201,12 +201,12 @@ func TestUpdateMyAvatar(t *testing.T) {
 
 		expectNoContent(t, resp)
 		expectIntPtr(t, "avatar_id", getUserRow(t, alice).AvatarID, &avatar)
-		if s := objectStatus(t, avatar); s == "deleted" || s == "rejected" {
+		if s := objectStatus(t, avatar); s == "unattached" || s == "deleted" || s == "rejected" {
 			t.Errorf("new avatar status = %q", s)
 		}
 	})
 
-	t.Run("replacing the avatar marks the old one deleted", func(t *testing.T) {
+	t.Run("replacing the avatar marks the old one unattached", func(t *testing.T) {
 		app := setupApp(t)
 		alice := createUser(t, "alice")
 		old := createObject(t, alice, "avatar", "attached", "image/png")
@@ -218,12 +218,12 @@ func TestUpdateMyAvatar(t *testing.T) {
 
 		expectNoContent(t, resp)
 		expectIntPtr(t, "avatar_id", getUserRow(t, alice).AvatarID, &replacement)
-		if s := objectStatus(t, old); s != "deleted" {
-			t.Errorf("old avatar status = %q, want deleted", s)
+		if s := objectStatus(t, old); s != "unattached" {
+			t.Errorf("old avatar status = %q, want unattached", s)
 		}
 	})
 
-	t.Run("null removes the avatar and marks it deleted", func(t *testing.T) {
+	t.Run("null removes the avatar and marks it unattached", func(t *testing.T) {
 		app := setupApp(t)
 		alice := createUser(t, "alice")
 		old := createObject(t, alice, "avatar", "attached", "image/png")
@@ -234,8 +234,8 @@ func TestUpdateMyAvatar(t *testing.T) {
 
 		expectNoContent(t, resp)
 		expectIntPtr(t, "avatar_id", getUserRow(t, alice).AvatarID, nil)
-		if s := objectStatus(t, old); s != "deleted" {
-			t.Errorf("old avatar status = %q, want deleted", s)
+		if s := objectStatus(t, old); s != "unattached" {
+			t.Errorf("old avatar status = %q, want unattached", s)
 		}
 	})
 
@@ -250,8 +250,8 @@ func TestUpdateMyAvatar(t *testing.T) {
 
 		expectNoContent(t, resp)
 		expectIntPtr(t, "avatar_id", getUserRow(t, alice).AvatarID, &avatar)
-		if s := objectStatus(t, avatar); s == "deleted" {
-			t.Error("the avatar still in use was marked deleted")
+		if s := objectStatus(t, avatar); s == "unattached" {
+			t.Error("the avatar still in use was marked unattached")
 		}
 	})
 

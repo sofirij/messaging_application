@@ -541,7 +541,7 @@ func (c *conversationService) UpdateAvatarID(ctx context.Context, userID, conver
 
 	// delete previous avatar if needed
 	if conversation.AvatarID != nil {
-		c.objectRepo.SetObjectStatus(ctx, *conversation.AvatarID, "deleted")
+		c.objectRepo.SetObjectStatus(ctx, *conversation.AvatarID, unattached)
 	}
 
 	_, err = c.conversationRepo.UpdateAvatarID(ctx, conversationID, req.AvatarID)

@@ -32,6 +32,7 @@ const pending = "pending"
 const attached = "attached"
 const rejected = "rejected"
 const deleted = "deleted"
+const unattached = "unattached"
 
 // allowed avatarTypes
 var allowedAvatarTypes = map[string]bool{

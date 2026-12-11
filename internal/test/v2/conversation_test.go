@@ -667,7 +667,7 @@ func TestUpdateConversationAvatar(t *testing.T) {
 		expectIntPtr(t, "avatar_id", getConversationRow(t, conv).AvatarID, &avatar)
 	})
 
-	t.Run("replacing the avatar marks the old one deleted", func(t *testing.T) {
+	t.Run("replacing the avatar marks the old one unattached", func(t *testing.T) {
 		app := setupApp(t)
 		alice := createUser(t, "alice")
 		bob := createUser(t, "bob")
@@ -681,8 +681,8 @@ func TestUpdateConversationAvatar(t *testing.T) {
 
 		expectNoContent(t, resp)
 		expectIntPtr(t, "avatar_id", getConversationRow(t, conv).AvatarID, &replacement)
-		if s := objectStatus(t, old); s != "deleted" {
-			t.Errorf("old avatar status = %q, want deleted", s)
+		if s := objectStatus(t, old); s != "unattached" {
+			t.Errorf("old avatar status = %q, want unattached", s)
 		}
 	})
 
@@ -699,8 +699,8 @@ func TestUpdateConversationAvatar(t *testing.T) {
 
 		expectNoContent(t, resp)
 		expectIntPtr(t, "avatar_id", getConversationRow(t, conv).AvatarID, nil)
-		if s := objectStatus(t, old); s != "deleted" {
-			t.Errorf("old avatar status = %q, want deleted", s)
+		if s := objectStatus(t, old); s != "unattached" {
+			t.Errorf("old avatar status = %q, want unattached", s)
 		}
 	})
 
@@ -716,8 +716,8 @@ func TestUpdateConversationAvatar(t *testing.T) {
 			map[string]any{"avatar_id": avatar}, authCookie(t, alice))
 
 		expectNoContent(t, resp)
-		if s := objectStatus(t, avatar); s == "deleted" {
-			t.Error("the avatar still in use was marked deleted")
+		if s := objectStatus(t, avatar); s == "unattached" {
+			t.Error("the avatar still in use was marked unattached")
 		}
 	})
 

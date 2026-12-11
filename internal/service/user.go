@@ -255,7 +255,7 @@ func (u *userService) UpdateAvatarID(ctx context.Context, userID int, req reques
 		return err
 	}
 	if user.AvatarID != nil {
-		u.objectRepo.SetObjectStatus(ctx, *user.AvatarID, "deleted")
+		u.objectRepo.SetObjectStatus(ctx, *user.AvatarID, unattached)
 	}
 
 	_, err = u.userRepo.UpdateAvatarID(ctx, userID, req.AvatarID)
