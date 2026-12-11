@@ -4,10 +4,11 @@ import { useClearAvatarURL, useDisableAccount, useUpdateAvatarURL, useUpdateUser
 import { useRef, useState } from "react"
 import Image from "next/image"
 import Input from "@/components/ui/input"
-import { defaultAvatarURL } from "@/config/defaults"
 import { userQueryOptions } from "@/query/client/user"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import Popup from "@/components/ui/popup"
+import { convertForLoader } from "@/lib/utils/image"
+import { defaultAvatarURL } from "@/config/defaults"
 
 
 export default function Page() {
@@ -21,8 +22,7 @@ export default function Page() {
     
     const { data: user } = useSuspenseQuery(userQueryOptions)
     const fileInputRef = useRef<HTMLInputElement>(null)
-    
-    const avatarURL = user.avatar_url ?? defaultAvatarURL
+    const avatarURL = convertForLoader({object: user.avatar_id, backup: defaultAvatarURL})
     const username = user.username
 
     function handleEditClick() {
@@ -64,7 +64,7 @@ export default function Page() {
                 <h2 className="popup-title">Profile picture</h2>
                 <Image src={avatarURL} alt="User profile picture" width={320} height={320} className="mx-auto aspect-square w-full max-w-xs rounded-xl object-cover"/>
                 <div className="mt-4 flex justify-end gap-2">
-                    {user.avatar_url && (
+                    {user.avatar_id && (
                         <button onClick={handleClearAvatarURL} className="btn-secondary">Reset</button>
                     )}
                     <button onClick={handleEditClick} className="btn-primary">Change</button>

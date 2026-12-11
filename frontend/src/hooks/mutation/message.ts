@@ -1,10 +1,10 @@
 "use client"
 import { clearMessages, createMessage } from "@/lib/api/client/conversation";
 import { deleteMessage, updateMessage } from "@/lib/api/client/message";
-import { uploadMany } from "@/lib/api/client/upload";
-import { AttachmentRequest, MessageCreateRequest, MessageEditRequest } from "@/types/http/message";
+import { MessageCreateRequest, MessageEditRequest } from "@/types/http/message";
 import { useMutation } from "@tanstack/react-query";
 import { useMessageDeleted, useMessageEdited, useMessageNew, useMessagesCleared } from "@/hooks/query/message"
+import { uploadObject } from "@/lib/utils/object";
 
 
 export function useUpdateMessage() {
@@ -63,16 +63,7 @@ export function useCreateMessage() {
 
     async function handleCreateMessage(conversationID: number, body: string | null, reply_to_id: number | null, files: File[], onSuccess: () => void) {
         try {
-            const uploads = await handleCreateAttachments(files)
-
-            const attachments: AttachmentRequest[] = uploads.map(upload => {
-                return {
-                    url: upload.url,
-                    filename: upload.filename,
-                    type: upload.type,
-                    size: upload.size,
-                }
-            })
+            const attachments = await handleCreateAttachments(files)
             mutation.mutate({conversationID, req: {body, reply_to_id, attachments}}, {onSuccess})
         } catch {} 
     }
@@ -83,7 +74,7 @@ export function useCreateMessage() {
 function useCreateAttachments() {
     const mutation = useMutation({
         mutationFn: async({files}: {files: File[]}) => {
-            return files.length > 0 ? await uploadMany(files): []
+            return Promise.all(files.map((file) => uploadObject(file, "attachment")))
         }
     })
 

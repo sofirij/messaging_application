@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+	"log"
 
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/google/uuid"
@@ -67,6 +68,7 @@ func NewObjectService(objectRepo repository.ObjectRepository, messageRepo reposi
 
 func (o *objectService) Verify(ctx context.Context, userID, objectID int) error {
 	const maxDetectRange = 1024 * 1024 // 1MB
+	mimetype.SetLimit(maxDetectRange)
 
 	// user must own the object
 	object, err := o.objectRepo.GetByID(ctx, objectID)
@@ -133,6 +135,9 @@ func (o *objectService) Verify(ctx context.Context, userID, objectID int) error 
 		if err != nil {
 			return err
 		}
+
+		log.Printf("Minio: Size=%d Type=%s\n", stat.Size, mime.String())
+		log.Printf("Declared: Size=%d Type=%s\n", object.DeclaredSize, object.DeclaredType)
 
 		return &Error{
 			Message: "uploaded object doesn't match expected object",

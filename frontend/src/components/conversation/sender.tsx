@@ -10,6 +10,7 @@ import { useSuspenseQuery } from "@tanstack/react-query"
 import { userTypingQueryOptions } from "@/query/client/conversation"
 import { conversationMemberQueryOptions } from "@/query/client/conversation"
 import { userQueryOptions } from "@/query/client/user"
+import { useErrorContext } from "@/context/errorContext"
 
 type InputProps = {
     reply: Message | null
@@ -25,6 +26,7 @@ export default function Sender({reply, setReply, conversationID, bottomRef}: Inp
     const { data: typingUser, isStale } = useSuspenseQuery(userTypingQueryOptions(conversationID))
     const { data: members } = useSuspenseQuery(conversationMemberQueryOptions(conversationID))
     const { data: me } = useSuspenseQuery(userQueryOptions)
+    const { addError } = useErrorContext()
 
     function processText(text: string): string | null {
         if (text.trim().length === 0) {
@@ -43,6 +45,10 @@ export default function Sender({reply, setReply, conversationID, bottomRef}: Inp
 
     function createMessage() {
         if (createMessageLoading) return
+        if (attachments.length > 10) {
+            addError("Attachment limit is 10 files at a time")
+            return
+        }
         handleCreateMessage(conversationID, processText(text), reply ? reply.id : null, attachments, onSuccess)
     }
 

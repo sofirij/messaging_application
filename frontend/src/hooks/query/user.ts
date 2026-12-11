@@ -40,11 +40,11 @@ export function useUsernameUpdated() {
 export function useUserAvatarUpdated() {
     const queryClient = useQueryClient()
 
-    function handleUserAvatarUpdated(url: string | null) {
+    function handleUserAvatarUpdated(avatarID: number | null) {
         const oldUser = queryClient.getQueryData(userQueryOptions.queryKey)
         if (!oldUser) return
 
-        queryClient.setQueryData(userQueryOptions.queryKey, {...oldUser, avatar_url: url})
+        queryClient.setQueryData(userQueryOptions.queryKey, {...oldUser, avatar_id: avatarID})
     }
 
     return handleUserAvatarUpdated

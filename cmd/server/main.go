@@ -18,6 +18,7 @@ import (
 	"app/utils/mc"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/gofiber/storage/memory/v2"
 )
 
@@ -92,6 +93,15 @@ func main() {
 
 	// start hubservice
 	go hubService.Run()
+
+	// for default files that are not served by minio
+	app.Get("/uploads/*", middleware.JWT(cfg), static.New(cfg.UploadDir, static.Config{
+		Browse:          false,
+		Compress:        true,
+		MaxAge:          31536000,
+		NotFoundHandler: notFoundHandler,
+		ByteRange:       true,
+	}))
 
 	// app listen
 	go func() {

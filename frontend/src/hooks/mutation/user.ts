@@ -3,10 +3,10 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { disableAccount, updateUserAvatar, updateUsername } from "@/lib/api/client/user"
 import { validatePassword, validateUsername, validateRedirectURL } from "@/lib/utils/validation"
 import { useMutation } from "@tanstack/react-query"
-import { upload } from "@/lib/api/client/upload"
 import { UserAuthRequest, UserUsernameRequest } from "@/types/http/user"
 import { login, logout, register } from "@/lib/api/client/auth"
 import { useAuthenticated, useUnauthenticated, useUserAvatarUpdated, useUsernameUpdated } from "@/hooks/query/user"
+import { uploadObject } from "@/lib/utils/object"
 
 export function useLogin() {
     const router = useRouter()
@@ -136,12 +136,12 @@ export function useUpdateAvatarURL() {
 
     const mutation = useMutation({
         mutationFn: async({file}: {file: File}) => {
-            const data = await upload(file)
-            await updateUserAvatar({avatar_url: data.url})
-            return data.url
+            const id = await uploadObject(file, "avatar")
+            await updateUserAvatar({avatar_id: id})
+            return id
         },
-        onSuccess: (url) => {
-            handleUserAvatarUpdated(url)
+        onSuccess: (id) => {
+            handleUserAvatarUpdated(id)
         }
     })
 
@@ -157,7 +157,7 @@ export function useClearAvatarURL() {
 
     const  mutation = useMutation({
         mutationFn: async () => {
-            await updateUserAvatar({avatar_url: null})
+            await updateUserAvatar({avatar_id: null})
         },
         onSuccess: () => {
             handleUserAvatarUpdated(null)

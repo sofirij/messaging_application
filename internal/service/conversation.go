@@ -136,7 +136,7 @@ func (c *conversationService) Create(ctx context.Context, userID int, req reques
 					return nil, err
 				}
 
-				lastMessageSentInConversation, err := getLastMessageSentInConversation(ctx, c.messageRepo, conversation.ID)
+				lastMessageSentInConversation, err := getLastMessageSentInConversation(ctx, c.messageRepo, c.objectRepo, conversation.ID)
 
 				if err != nil {
 					return nil, err
@@ -184,7 +184,7 @@ func (c *conversationService) Create(ctx context.Context, userID int, req reques
 		return nil, err
 	}
 
-	lastMessageSentInConversation, err := getLastMessageSentInConversation(ctx, c.messageRepo, conversation.ID)
+	lastMessageSentInConversation, err := getLastMessageSentInConversation(ctx, c.messageRepo, c.objectRepo, conversation.ID)
 
 	if err != nil {
 		return nil, err
@@ -376,7 +376,7 @@ func (c *conversationService) GetByUserID(ctx context.Context, userID int) ([]re
 			return nil, err
 		}
 
-		lastMessageSentInConversation, err := getLastMessageSentInConversation(ctx, c.messageRepo, conversation.ID)
+		lastMessageSentInConversation, err := getLastMessageSentInConversation(ctx, c.messageRepo, c.objectRepo, conversation.ID)
 
 		if err != nil {
 			return nil, err
@@ -452,7 +452,7 @@ func (c *conversationService) GetByID(ctx context.Context, userID, conversationI
 		return nil, err
 	}
 
-	lastMessageSentInConversation, err := getLastMessageSentInConversation(ctx, c.messageRepo, conversation.ID)
+	lastMessageSentInConversation, err := getLastMessageSentInConversation(ctx, c.messageRepo, c.objectRepo, conversation.ID)
 
 	if err != nil {
 		return nil, err
@@ -655,7 +655,7 @@ func getLastMessageReadInConversation(ctx context.Context, conversationRepo repo
 	return lastMessageRead, nil
 }
 
-func getLastMessageSentInConversation(ctx context.Context, messageRepo repository.MessageRepository, conversationID int) (*response.MessageResponse, error) {
+func getLastMessageSentInConversation(ctx context.Context, messageRepo repository.MessageRepository, objectRepo repository.ObjectRepository, conversationID int) (*response.MessageResponse, error) {
 	message, err := messageRepo.GetLastInConversation(ctx, conversationID)
 
 	if err != nil && errors.Is(err, pgx.ErrNoRows) {
@@ -666,7 +666,7 @@ func getLastMessageSentInConversation(ctx context.Context, messageRepo repositor
 		return nil, err
 	}
 
-	resp, err := getMessageByID(ctx, messageRepo, message.ID)
+	resp, err := getMessageByID(ctx, messageRepo, objectRepo, message.ID)
 
 	if err != nil {
 		return nil, err

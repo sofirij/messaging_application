@@ -110,7 +110,10 @@ func TestCreateMessage(t *testing.T) {
 			map[string]any{"body": "files", "attachments": []int{photo, doc}}, authCookie(t, alice))
 
 		msg := decodeData[response.MessageResponse](t, resp, http.StatusCreated)
-		expectInts(t, "response attachments", sorted(msg.Attachments), sorted([]int{photo, doc}))
+		expectAttachments(t, "response attachments", msg.Attachments, []response.Attachment{
+			{ObjectID: photo, Type: "image/png", Size: 1024, Filename: "file"},
+			{ObjectID: doc, Type: "application/pdf", Size: 1024, Filename: "file"},
+		})
 		expectInts(t, "stored attachments", attachmentObjectIDs(t, msg.ID), sorted([]int{photo, doc}))
 	})
 
@@ -128,7 +131,7 @@ func TestCreateMessage(t *testing.T) {
 		if msg.Body != nil {
 			t.Errorf("body = %q, want null", *msg.Body)
 		}
-		expectInts(t, "attachments", msg.Attachments, []int{photo})
+		expectAttachments(t, "attachments", msg.Attachments, []response.Attachment{{ObjectID: photo, Type: "image/png", Size: 1024, Filename: "file"}})
 	})
 
 	t.Run("exactly 10 attachments is allowed", func(t *testing.T) {
@@ -396,7 +399,7 @@ func TestListMessages(t *testing.T) {
 		if got.Reply == nil || got.Reply.ID != question || derefOr(got.Reply.Body, "") != "question?" {
 			t.Errorf("reply = %+v", got.Reply)
 		}
-		expectInts(t, "attachments", got.Attachments, []int{photo})
+		expectAttachments(t, "attachments", got.Attachments, []response.Attachment{{ObjectID: photo, Type: "image/png", Size: 1024, Filename: "file"}})
 		if page.Messages[0].Attachments == nil {
 			t.Error("attachments is null instead of [] for a message without any")
 		}

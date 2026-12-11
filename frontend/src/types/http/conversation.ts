@@ -7,7 +7,7 @@ export type ConversationType = typeof conversationGroup  | typeof conversationDi
 export type Conversation = {
     id: number
     name: string
-    avatar_url: string | null
+    avatar_id: number | null
     type: ConversationType
     created_at: string
     created_by: number
@@ -27,7 +27,7 @@ export type ConversationRenameRequest = {
 }
 
 export type ConversationAvatarRequest = {
-    avatar_url: string | null
+    avatar_id: number | null
 }
 
 export type ConversationAddMembersRequest = {

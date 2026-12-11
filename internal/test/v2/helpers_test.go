@@ -702,6 +702,17 @@ func sorted(ids []int) []int {
 	return out
 }
 
+// expectAttachments compares attachments by every field, ignoring order.
+func expectAttachments(t *testing.T, field string, got, want []response.Attachment) {
+	t.Helper()
+	byID := func(a, b response.Attachment) int { return a.ObjectID - b.ObjectID }
+	got = slices.SortedFunc(slices.Values(got), byID)
+	want = slices.SortedFunc(slices.Values(want), byID)
+	if !slices.Equal(got, want) {
+		t.Errorf("%s = %+v, want %+v", field, got, want)
+	}
+}
+
 // within checks a time is close to an expected time.
 func within(t *testing.T, field string, got, want time.Time, tolerance time.Duration) {
 	t.Helper()

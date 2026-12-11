@@ -9,19 +9,18 @@ export type Message = {
     attachments: Attachment[]
 }
 
+export type Attachment =  {
+    object_id: number
+    file_type: string
+    file_size: number
+    filename: string
+}
+
 export type ReplyMetadata = {
     id: number
     sender_id: number
     body: string | null
     deleted: boolean
-}
-
-export type Attachment = {
-    id: number
-    type: string
-    url: string
-    filename: string
-    size: number
 }
 
 export type PaginatedMessage = {
@@ -33,14 +32,7 @@ export type PaginatedMessage = {
 export type MessageCreateRequest = {
     reply_to_id: number | null
     body: string | null
-    attachments: AttachmentRequest[]
-}
-
-export type AttachmentRequest = {
-    url: string
-    filename: string
-    type: string
-    size: number
+    attachments: number[]
 }
 
 export type MessageEditRequest = {

@@ -5,12 +5,13 @@ import { userQueryOptions } from "@/query/client/user"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import Link from "next/link"
 import Image from "next/image"
+import { convertForLoader } from "@/lib/utils/image"
 
 export default function NavBar() {
     const { handleLogout } = useLogout()
     const { data: user} = useSuspenseQuery(userQueryOptions)
 
-    const avatarURL = user.avatar_url ?? defaultAvatarURL 
+    const avatarURL = convertForLoader({object: user.avatar_id, backup: defaultAvatarURL})
     const username = user.username
 
     return (

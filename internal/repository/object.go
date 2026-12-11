@@ -17,12 +17,29 @@ const pending = "pending"
 
 type ObjectRepository interface {
 	GetByID(ctx context.Context, id int) (*db.Object, error)
+	GetByIDs(ctx context.Context, ids []int) ([]db.Object, error)
 	AddWithStatusPending(ctx context.Context, userID int, key string, filename string, declaredType string, declaredSize int64, purpose string) (*db.Object, error)
 	SetObjectStatus(ctx context.Context, id int, status string) (*db.Object, error)
 }
 
 func NewObjectRepository(db *pgxpool.Pool) ObjectRepository {
 	return &objectRepository{db: db}
+}
+
+func (o *objectRepository) GetByIDs(ctx context.Context, ids []int) ([]db.Object, error) {
+	query := `
+		SELECT * FROM objects
+		WHERE id = ANY($1)
+	`
+
+	var objects []db.Object
+
+	err := pgxscan.Select(ctx, o.db, &objects, query, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	return objects, nil
 }
 
 func (o *objectRepository) SetObjectStatus(ctx context.Context, id int, status string) (*db.Object, error) {

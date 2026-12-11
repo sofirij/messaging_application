@@ -8,13 +8,14 @@ import { userQueryOptions } from "@/query/client/user"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import Popup from "@/components/ui/popup"
+import { convertForLoader } from "@/lib/utils/image"
 
 type InputProps = {
     conversation: Conversation
 }
 
 export default function Toast({conversation}: InputProps) {
-    const avatarURL = conversation.avatar_url ?? defaultAvatarURL
+    const avatarURL = convertForLoader({object: conversation.avatar_id, backup: defaultAvatarURL})
     const [clickedOptions, setClickedOptions] = useState(false)
     const { handleDeleteConversation } = useDeleteConversation()
     const { handleLeaveGroup } = useLeaveGroup()

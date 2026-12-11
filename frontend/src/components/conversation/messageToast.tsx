@@ -12,6 +12,7 @@ import { useSuspenseQuery } from "@tanstack/react-query"
 import { userQueryOptions } from "@/query/client/user"
 import { SetState } from "@/types/react"
 import { conversationQueryOptions } from "@/query/client/conversation"
+import { convertForLoader } from "@/lib/utils/image"
 
 type InputProps = {
     sender: User,
@@ -20,7 +21,7 @@ type InputProps = {
 }
 
 export default function Toast({sender, message, setReply} : InputProps) {
-    const avatarURL = sender.avatar_url ?? defaultAvatarURL
+    const avatarURL = convertForLoader({object: sender.avatar_id, backup: defaultAvatarURL})
     const [optionsClicked, setOptionsClicked] = useState(false)
     const { handleDeleteMessage } = useDeleteMessage()
     const {data: conversations} = useSuspenseQuery(conversationQueryOptions)

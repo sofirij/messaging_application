@@ -1,11 +1,10 @@
 "use client"
 import { addMembers, createConversation, deleteConversation, removeMember, updateConversationAvatar, updateConversationName } from "@/lib/api/client/conversation";
-import { upload } from "@/lib/api/client/upload";
 import { ConversationAddMembersRequest, ConversationAvatarRequest, ConversationCreateRequest, ConversationRenameRequest, ConversationType } from "@/types/http/conversation";
-import { Upload } from "@/types/http/upload";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useConversationAvatarUpdated, useConversationDeleted, useConversationNameUpdated, useConversationNew, useGroupLeft, useMemberRemoved, useMembersAdded } from "@/hooks/query/conversation"
+import { uploadObject } from "@/lib/utils/object";
 
 
 export function useCreateConversation() {
@@ -135,19 +134,19 @@ export function useUpdateConversationAvatar() {
     const mutation = useMutation({
         mutationFn: async ({conversationID, req}: {conversationID: number, req: ConversationAvatarRequest}) => {
             await updateConversationAvatar(conversationID, req)
-            return {conversationID, avatarURL: req.avatar_url}
+            return {conversationID, avatar_id: req.avatar_id}
         },
-        onSuccess: ({conversationID, avatarURL}) => {
-            handleConversationAvatarUpdated(conversationID, avatarURL)
+        onSuccess: ({conversationID, avatar_id}) => {
+            handleConversationAvatarUpdated(conversationID, avatar_id)
         }
     })
 
     async function handleUpdateConversationAvatar(conversationID: number, file: File | null) {
-        let uploaded: Upload | null = null
+        let objectID: number | null = null
         if (file) {
-            uploaded = await upload(file)
+            objectID = await uploadObject(file, "avatar")
         }
-        mutation.mutate({conversationID: conversationID, req: {avatar_url: uploaded ? uploaded.url : null}})
+        mutation.mutate({conversationID: conversationID, req: {avatar_id: objectID ?? null}})
     }
 
     return { handleUpdateConversationAvatar, loading: mutation.isPending }

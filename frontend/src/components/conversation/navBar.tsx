@@ -14,6 +14,7 @@ import { userQueryOptions } from "@/query/client/user"
 import Input from "@/components/ui/input"
 import Link from "next/link"
 import Toast from "@/components/conversation/memberToast"
+import { convertForLoader } from "@/lib/utils/image"
 
 type InputProps = {
     conversation: Conversation
@@ -21,7 +22,7 @@ type InputProps = {
 
 
 export default function NavBar({conversation}: InputProps) {
-    const avatarURL = conversation.avatar_url ?? defaultAvatarURL
+    const avatarURL = convertForLoader({object: conversation.avatar_id, backup: defaultAvatarURL})
     const {data: me} = useSuspenseQuery(userQueryOptions)
     const { data: member } = useSuspenseQuery(conversationMemberQueryOptions(conversation.id))
     const [optionsClicked, setOptionsClicked] = useState(false)
@@ -99,7 +100,7 @@ export default function NavBar({conversation}: InputProps) {
                 <h2 className="popup-title">Group picture</h2>
                 <Image src={avatarURL} alt="Conversation profile picture" width={160} height={160} className="avatar mx-auto h-40 w-40"/>
                 <div className="mt-4 flex justify-end gap-2">
-                    {conversation.avatar_url && (
+                    {conversation.avatar_id && (
                         <button className="btn-secondary" onClick={() => {setUpdatePicture(false); handleUpdateConversationAvatar(conversation.id, null)}}>Remove picture</button>
                     )}
                     <button className="btn-primary" onClick={() => fileInputRef.current?.click()}>Select</button>

@@ -8,6 +8,7 @@ import { User } from "@/types/http/user"
 import { toggleSelected } from "@/lib/utils/conversation"
 import { defaultAvatarURL } from "@/config/defaults"
 import { SetState } from "@/types/react"
+import { convertForLoader } from "@/lib/utils/image"
 
 type InputProps = {
     selected: Set<User>
@@ -34,7 +35,7 @@ export default function UserSearch({selected, setSelected}: InputProps) {
             {selected.size > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                     {Array.from(selected).map(user => {
-                        const avatarURL = user.avatar_url ?? defaultAvatarURL
+                        const avatarURL = convertForLoader({object: user.avatar_id, backup: defaultAvatarURL})
                         return (
                             <div key={user.id} className="flex items-center gap-1.5 rounded-full bg-brand/10 py-1 pr-2 pl-1 text-sm text-brand-dark">
                                 <Image src={avatarURL} alt="User profile picture" width={20} height={20} className="avatar h-5 w-5" />
@@ -58,7 +59,7 @@ export default function UserSearch({selected, setSelected}: InputProps) {
                     ): (
                         <div className="divide-y divide-gray-100">
                             {data.filter(user => user.id !== me.id).map(user => {
-                                const avatarURL = user.avatar_url ?? defaultAvatarURL
+                                const avatarURL = convertForLoader({object: user.avatar_id, backup: defaultAvatarURL})
                                 const isSelected = selected.has(user)
                                 return (
                                     <button key={user.id} onClick={() => toggleSelected(user, setSelected)} className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors ${isSelected ? "bg-brand/10" : "hover:bg-gray-50"}`}>

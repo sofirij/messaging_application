@@ -145,11 +145,11 @@ export function useConversationNameUpdated() {
 export function useConversationAvatarUpdated() {
     const queryClient = useQueryClient()
 
-    function handleConversationAvatarUpdated(conversationID: number, url: string | null) {
+    function handleConversationAvatarUpdated(conversationID: number, avatarID: number | null) {
         const oldConversations = queryClient.getQueryData(conversationQueryOptions.queryKey)
         if (!oldConversations) return
         queryClient.setQueryData(conversationQueryOptions.queryKey, {
-            data: {...oldConversations.data, [conversationID]: {...oldConversations.data[conversationID], avatar_url: url}},
+            data: {...oldConversations.data, [conversationID]: {...oldConversations.data[conversationID], avatar_id: avatarID}},
             order: oldConversations.order
         })
     }

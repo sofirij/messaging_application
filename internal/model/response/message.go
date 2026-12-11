@@ -12,7 +12,14 @@ type MessageResponse struct {
 	Body           *string        `json:"body"`
 	Deleted        bool           `json:"deleted"`
 	CreatedAt      time.Time      `json:"created_at"`
-	Attachments    []int          `json:"attachments"`
+	Attachments    []Attachment   `json:"attachments"`
+}
+
+type Attachment struct {
+	ObjectID int `json:"object_id"`
+	Type string `json:"file_type"`
+	Size int64 `json:"file_size"`
+	Filename string `json:"filename"`
 }
 
 type PaginatedMessageResponse struct {

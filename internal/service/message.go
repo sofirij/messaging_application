@@ -97,7 +97,7 @@ func (m *messageService) Create(ctx context.Context, senderID, conversationID in
 		return nil, err
 	}
 
-	resp, err := getMessageByID(ctx, m.messageRepo, message.ID)
+	resp, err := getMessageByID(ctx, m.messageRepo, m.objectRepo, message.ID)
 
 	if err != nil {
 		return nil, err
@@ -159,7 +159,7 @@ func (m *messageService) SoftDelete(ctx context.Context, senderID, messageID int
 		return nil, err
 	}
 
-	resp, err := getMessageByID(ctx, m.messageRepo, message.ID)
+	resp, err := getMessageByID(ctx, m.messageRepo, m.objectRepo, message.ID)
 
 	if err != nil {
 		return nil, err
@@ -248,10 +248,19 @@ func (m *messageService) GetByConversationID(ctx context.Context, userID, conver
 	messageResp := make([]response.MessageResponse, len(messages))
 
 	for i, message := range messages {
-		messageAttachments := make([]int, len(attachmentMap[message.ID]))
+		messageAttachments := make([]response.Attachment, len(attachmentMap[message.ID]))
 
 		for j, messageAttachment := range attachmentMap[message.ID] {
-			messageAttachments[j] = messageAttachment.ObjectID
+			object, err := m.objectRepo.GetByID(ctx, messageAttachment.ObjectID)
+			if err != nil {
+				return nil, err
+			}
+			messageAttachments[j] = response.Attachment{
+				ObjectID: object.ID,
+				Type: object.DeclaredType,
+				Size: object.DeclaredSize,
+				Filename: object.Filename,
+			}
 		}
 
 		var replyMetadata *response.ReplyMetadata
@@ -293,7 +302,7 @@ func (m *messageService) MarkAsRead(ctx context.Context, userID, conversationID,
 		return err
 	}
 
-	message, err := getMessageByID(ctx, m.messageRepo, messageID)
+	message, err := getMessageByID(ctx, m.messageRepo, m.objectRepo, messageID)
 
 	if err != nil {
 		return err
@@ -323,7 +332,7 @@ func (m *messageService) MarkAsRead(ctx context.Context, userID, conversationID,
 }
 
 func (m *messageService) GetByID(ctx context.Context, userID, messageID int) (*response.MessageResponse, error) {
-	message, err := getMessageByID(ctx, m.messageRepo, messageID)
+	message, err := getMessageByID(ctx, m.messageRepo, m.objectRepo, messageID)
 	if err != nil {
 		return nil, err
 	}
@@ -355,7 +364,7 @@ func userOwnsMessage(ctx context.Context, repo repository.MessageRepository, mes
 	return message, nil
 }
 
-func getMessageByID(ctx context.Context, messageRepo repository.MessageRepository, messageID int) (*response.MessageResponse, error) {
+func getMessageByID(ctx context.Context, messageRepo repository.MessageRepository, objectRepo repository.ObjectRepository, messageID int) (*response.MessageResponse, error) {
 	message, err := messageRepo.GetByID(ctx, messageID)
 
 	if err != nil && errors.Is(err, pgx.ErrNoRows) {
@@ -371,10 +380,19 @@ func getMessageByID(ctx context.Context, messageRepo repository.MessageRepositor
 		return nil, err
 	}
 
-	attachmentsResp := make([]int, len(attachments))
+	attachmentsResp := make([]response.Attachment, len(attachments))
 
 	for i, attachment := range attachments {
-		attachmentsResp[i] = attachment.ObjectID
+		object, err := objectRepo.GetByID(ctx, attachment.ObjectID)
+			if err != nil {
+				return nil, err
+			}
+			attachmentsResp[i] = response.Attachment{
+				ObjectID: object.ID,
+				Type: object.DeclaredType,
+				Size: object.DeclaredSize,
+				Filename: object.Filename,
+			}
 	}
 
 	var replyMetadata *response.ReplyMetadata
